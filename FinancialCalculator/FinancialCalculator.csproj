@@ -15,4 +15,12 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.14" />
   </ItemGroup>
 
+  <!-- The test project lives under this folder; exclude it from the web app build. -->
+  <ItemGroup>
+    <Compile Remove="FinancialCalculator.Tests\**\*.cs" />
+    <Content Remove="FinancialCalculator.Tests\**\*" />
+    <EmbeddedResource Remove="FinancialCalculator.Tests\**\*" />
+    <None Remove="FinancialCalculator.Tests\**\*" />
+  </ItemGroup>
+
 </Project>
