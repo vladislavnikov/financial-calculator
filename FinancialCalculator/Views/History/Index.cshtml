@@ -1,0 +1,73 @@
+@model IReadOnlyList<FinancialCalculator.Models.History.HistoryListItemViewModel>
+
+@{
+    ViewData["Title"] = "История на изчисленията";
+}
+
+<div class="calc-page">
+    <h2 class="mb-3">@ViewData["Title"]</h2>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-info mb-0">
+            Нямате запазени изчисления все още. Направете изчисление в някой калкулатор (докато сте влезли).
+        </div>
+    }
+    else
+    {
+        <form asp-action="Compare" method="get" class="d-flex flex-wrap gap-2 mb-3">
+            <button type="submit" class="btn btn-outline-primary">Сравни избраните</button>
+            <button type="submit" class="btn btn-outline-secondary"
+                    formaction="@Url.Action("ExportCsv", "History")">
+                Export CSV (избраните)
+            </button>
+            <a class="btn btn-outline-secondary" asp-action="ExportCsv">Export CSV (всички)</a>
+            <div class="text-muted align-self-center" style="font-size:0.95em;">
+                Избери 2–5 записа от един и същ калкулатор.
+            </div>
+
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th style="width: 44px;"></th>
+                        <th style="width: 180px;">Дата (UTC)</th>
+                        <th style="width: 140px;">Калкулатор</th>
+                        <th>Резюме</th>
+                        <th style="width: 220px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td class="text-center">
+                                <input type="checkbox" name="ids" value="@item.Id" />
+                            </td>
+                            <td>@item.CreatedUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>@item.Calculator</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Summary) ? "—" : item.Summary)</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-success"
+                                   asp-action="Use" asp-route-id="@item.Id">Използвай</a>
+
+                                <a class="btn btn-sm btn-outline-primary"
+                                   asp-action="Details" asp-route-id="@item.Id">Детайли</a>
+
+                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            onclick="return confirm('Да изтрием ли този запис?');">
+                                        Изтрий
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        </form>
+    }
+</div>
+

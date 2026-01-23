@@ -1,0 +1,54 @@
+@model IReadOnlyList<FinancialCalculator.Models.Presets.PresetListItemViewModel>
+
+@{
+    ViewData["Title"] = "Запазени presets";
+}
+
+<div class="calc-page">
+    <h2 class="mb-3">@ViewData["Title"]</h2>
+
+    @if (Model.Count == 0)
+    {
+        <div class="alert alert-info mb-0">
+            Нямате presets все още. Отворете запис от „История“ и използвайте „Запази като preset“.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Име</th>
+                        <th style="width: 140px;">Калкулатор</th>
+                        <th style="width: 180px;">Обновен (UTC)</th>
+                        <th style="width: 220px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.Name</td>
+                            <td>@item.Calculator</td>
+                            <td>@item.UpdatedUtc.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary"
+                                   asp-action="Use" asp-route-id="@item.Id">Използвай</a>
+
+                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            onclick="return confirm('Да изтрием ли този preset?');">
+                                        Изтрий
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
