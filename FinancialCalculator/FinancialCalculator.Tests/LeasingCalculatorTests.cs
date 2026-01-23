@@ -1,5 +1,6 @@
 using FinancialCalculator.Helper.Utils.Leasing;
 using FinancialCalculator.Models.LeasingCalculator;
+using Xunit;
 
 namespace FinancialCalculator.Tests;
 

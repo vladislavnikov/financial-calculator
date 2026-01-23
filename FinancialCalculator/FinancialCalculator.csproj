@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -13,6 +13,17 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="8.0.14" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.14" />
+  </ItemGroup>
+
+  <!-- The test project lives under this folder; exclude it from the web app build. -->
+  <ItemGroup>
+    <Compile Remove="FinancialCalculator.Tests\**\*.cs" />
+    <Content Remove="FinancialCalculator.Tests\**\*" />
+    <EmbeddedResource Remove="FinancialCalculator.Tests\**\*" />
+    <None Remove="FinancialCalculator.Tests\**\*" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="App_Data\emails\" />
   </ItemGroup>
 
 </Project>
