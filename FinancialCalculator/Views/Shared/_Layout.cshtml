@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -28,6 +28,12 @@
                                 <li><a class="dropdown-item" asp-controller="Refinance" asp-action="Index">Калкулатор рефинансиране</a></li>
                                 <li><a class="dropdown-item" asp-controller="Credit" asp-action="Index">Кредитен калкулатор</a></li>
                                 <li><a class="dropdown-item" asp-controller="Leasing" asp-action="Index">Калкулатор лизинг</a></li>
+                                @if (User.Identity?.IsAuthenticated ?? false)
+                                {
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li><a class="dropdown-item" asp-controller="History" asp-action="Index">История</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Presets" asp-action="Index">Presets</a></li>
+                                }
                             </ul>
                         </li>
                     </ul>

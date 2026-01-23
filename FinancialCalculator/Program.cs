@@ -1,6 +1,8 @@
 using System.Globalization;
 using FinancialCalculator.Data;
+using FinancialCalculator.Services.Email;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,8 +20,16 @@ namespace FinancialCalculator
                 options.UseNpgsql(connectionString));
             builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-            builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
+            builder.Services.AddDefaultIdentity<IdentityUser>(options =>
+                {
+                    options.SignIn.RequireConfirmedAccount = true;
+                    options.SignIn.RequireConfirmedEmail = true;
+                })
                 .AddEntityFrameworkStores<ApplicationDbContext>();
+
+            // Dev-friendly email sender: writes Identity emails to App_Data/emails as .html files.
+            // Users can open the file and click the confirmation link.
+            builder.Services.AddTransient<IEmailSender, DevFileEmailSender>();
             builder.Services.AddControllersWithViews();
             builder.Services.AddRazorPages();
 

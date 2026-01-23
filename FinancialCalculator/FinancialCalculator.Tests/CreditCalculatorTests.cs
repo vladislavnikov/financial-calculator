@@ -1,6 +1,7 @@
 using FinancialCalculator.Models.CreditCalculator;
 using FinancialCalculator.Services;
 using FinancialCalculator.Validation;
+using Xunit;
 
 namespace FinancialCalculator.Tests;
 
