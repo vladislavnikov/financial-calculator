@@ -1,5 +1,7 @@
 using System.Globalization;
 using FinancialCalculator.Data;
+using FinancialCalculator.Data.Repositories;
+using FinancialCalculator.Services;
 using FinancialCalculator.Services.Email;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
@@ -30,6 +32,7 @@ namespace FinancialCalculator
             // Dev-friendly email sender: writes Identity emails to App_Data/emails as .html files.
             // Users can open the file and click the confirmation link.
             builder.Services.AddTransient<IEmailSender, DevFileEmailSender>();
+            builder.Services.AddScoped<IRefinanceRepository>();
             builder.Services.AddControllersWithViews();
             builder.Services.AddRazorPages();
 

@@ -2,83 +2,88 @@ using Microsoft.AspNetCore.Mvc;
 using FinancialCalculator.Models.RefinanceCalculator;
 using FinancialCalculator.Services;
 using FinancialCalculator.Validation;
-using FinancialCalculator.Data;
-using FinancialCalculator.Data.Entities;
 using System.Security.Claims;
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCalculator.Controllers
 {
+    /// <summary>
+    /// Handles HTTP requests related to the refinance calculator.
+    /// Responsible for input validation, invoking business logic,
+    /// and returning the appropriate views.
+    /// </summary>
     public class RefinanceController : Controller
     {
-        private readonly ApplicationDbContext _db;
+        private readonly RefinanceService _service;
 
-        public RefinanceController(ApplicationDbContext db)
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RefinanceController"/> class.
+        /// </summary>
+        /// <param name="service">
+        /// Service responsible for refinancing business logic and data persistence.
+        /// </param>
+        public RefinanceController(RefinanceService service)
         {
-            _db = db;
+            _service = service;
         }
 
+        /// <summary>
+        /// Displays the refinance calculator page.
+        /// Optionally loads previously saved input data from user history or presets.
+        /// </summary>
+        /// <param name="fromHistoryId">
+        /// Identifier of a saved calculation from the user's history.
+        /// </param>
+        /// <param name="fromPresetId">
+        /// Identifier of a saved preset configuration.
+        /// </param>
+        /// <returns>
+        /// View containing the refinance calculator form populated with data if available.
+        /// </returns>
         [HttpGet]
-        public async Task<IActionResult> Index(Guid? fromHistoryId = null, Guid? fromPresetId = null)
+        public async Task<IActionResult> Index(
+            Guid? fromHistoryId = null,
+            Guid? fromPresetId = null)
         {
+            // If no history or preset is requested, return an empty view model
             if (fromHistoryId is null && fromPresetId is null)
                 return View(new RefinancingViewModel());
 
-            if (User.Identity?.IsAuthenticated != true)
+            // Ensure the user is authenticated before accessing saved data
+            if (!User.Identity!.IsAuthenticated)
                 return Challenge();
 
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrWhiteSpace(userId))
-                return Forbid();
+            // Retrieve the authenticated user's identifier
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-            string? inputJson = null;
+            // Load input data either from history or from preset
+            var vm = fromHistoryId is not null
+                ? await _service.LoadFromHistoryAsync(userId, fromHistoryId.Value)
+                : await _service.LoadFromPresetAsync(userId, fromPresetId!.Value);
 
-            if (fromHistoryId is not null)
-            {
-                inputJson = await _db.CalculationHistories
-                    .Where(x => x.UserId == userId && x.Id == fromHistoryId && x.Calculator == CalculatorKind.Refinance)
-                    .Select(x => x.InputJson)
-                    .SingleOrDefaultAsync();
-            }
-            else if (fromPresetId is not null)
-            {
-                inputJson = await _db.CalculationPresets
-                    .Where(x => x.UserId == userId && x.Id == fromPresetId && x.Calculator == CalculatorKind.Refinance)
-                    .Select(x => x.InputJson)
-                    .SingleOrDefaultAsync();
-            }
-
-            if (string.IsNullOrWhiteSpace(inputJson))
-                return NotFound();
-
-            var vm = JsonSerializer.Deserialize<RefinancingViewModel>(inputJson, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            }) ?? new RefinancingViewModel();
-
-            vm.HasResult = false;
-            vm.RemainingMonths = 0;
-            vm.CurrentMonthlyPayment = 0m;
-            vm.RemainingBalance = 0m;
-            vm.PenaltyAmount = 0m;
-            vm.FeesAmount = 0m;
-            vm.NewMonthlyPayment = 0m;
-            vm.MonthlyDiff = 0m;
-            vm.TotalOldRemaining = 0m;
-            vm.TotalNewRemaining = 0m;
-            vm.Savings = 0m;
-
-            return View(vm);
+            // Return 404 if the requested data does not exist
+            return vm is null ? NotFound() : View(vm);
         }
 
+        /// <summary>
+        /// Processes the refinance calculator form submission.
+        /// Performs validation, executes calculations, and optionally
+        /// saves the result to the user's calculation history.
+        /// </summary>
+        /// <param name="vm">
+        /// View model containing refinance input data provided by the user.
+        /// </param>
+        /// <returns>
+        /// View containing calculated results or validation errors.
+        /// </returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Index(RefinancingViewModel vm)
         {
+            // Validate model binding and data annotations
             if (!ModelState.IsValid)
                 return View(vm);
 
+            // Perform additional business-level validation
             var errors = RefinanceValidations.Validate(vm);
             foreach (var (field, message) in errors)
             {
@@ -88,54 +93,18 @@ namespace FinancialCalculator.Controllers
                     ModelState.AddModelError(field, message);
             }
 
+            // Return view if any validation errors were found
             if (!ModelState.IsValid)
                 return View(vm);
 
-            var inputSnapshot = new
-            {
-                vm.CurrentPrincipal,
-                vm.CurrentAprPercent,
-                vm.CurrentTermMonths,
-                vm.PaidInstallments,
-                vm.EarlyRepaymentPenaltyPercent,
-                vm.NewAprPercent,
-                vm.NewFeesPercent,
-                vm.NewFeesAmount,
-                vm.CapitalizeFees
-            };
-
+            // Perform refinancing calculations
             RefinanceUtils.Calculate(vm);
 
-            if (User.Identity?.IsAuthenticated == true)
+            // Save calculation to history if the user is authenticated
+            if (User.Identity!.IsAuthenticated)
             {
-                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (!string.IsNullOrWhiteSpace(userId))
-                {
-                    var entry = new CalculationHistory
-                    {
-                        UserId = userId,
-                        Calculator = CalculatorKind.Refinance,
-                        Summary = $"Savings: {vm.Savings:N2}",
-                        InputJson = JsonSerializer.Serialize(inputSnapshot),
-                        ResultJson = JsonSerializer.Serialize(new
-                        {
-                            vm.RemainingMonths,
-                            vm.CurrentMonthlyPayment,
-                            vm.RemainingBalance,
-                            vm.PenaltyAmount,
-                            vm.FeesAmount,
-                            vm.NewMonthlyPayment,
-                            vm.MonthlyDiff,
-                            vm.TotalOldRemaining,
-                            vm.TotalNewRemaining,
-                            vm.Savings
-                        }),
-                        CreatedUtc = DateTime.UtcNow
-                    };
-
-                    _db.CalculationHistories.Add(entry);
-                    await _db.SaveChangesAsync();
-                }
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+                await _service.SaveHistoryAsync(userId, vm);
             }
 
             return View(vm);
