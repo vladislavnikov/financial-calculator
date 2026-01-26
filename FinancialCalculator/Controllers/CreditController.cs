@@ -7,7 +7,6 @@ using FinancialCalculator.Data.Entities;
 using System.Security.Claims;
 using System.Text.Json;
 using FinancialCalculator.Helper.Utils.Credit;
-using FinancialCalculator.Helper.Validations.Credit;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCalculator.Controllers

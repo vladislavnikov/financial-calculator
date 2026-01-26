@@ -16,6 +16,7 @@
     else
     {
         <form asp-action="Compare" method="get" class="d-flex flex-wrap gap-2 mb-3">
+            @Html.AntiForgeryToken()
             <button type="submit" class="btn btn-outline-primary">Сравни избраните</button>
             <button type="submit" class="btn btn-outline-secondary"
                     formaction="@Url.Action("ExportCsv", "History")">
@@ -54,13 +55,13 @@
                                 <a class="btn btn-sm btn-outline-primary"
                                    asp-action="Details" asp-route-id="@item.Id">Детайли</a>
 
-                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn btn-sm btn-outline-danger"
-                                            onclick="return confirm('Да изтрием ли този запис?');">
-                                        Изтрий
-                                    </button>
-                                </form>
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger"
+                                        formaction="@Url.Action("Delete", "History", new { id = item.Id })"
+                                        formmethod="post"
+                                        onclick="return confirm('Да изтрием ли този запис?');">
+                                    Изтрий
+                                </button>
                             </td>
                         </tr>
                     }
