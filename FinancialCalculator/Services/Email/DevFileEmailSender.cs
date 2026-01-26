@@ -8,12 +8,16 @@ namespace FinancialCalculator.Services.Email
         private readonly IWebHostEnvironment _env;
         private readonly ILogger<DevFileEmailSender> _logger;
 
+        /// Създава нов development email sender, който записва имейлите на диска.
         public DevFileEmailSender(IWebHostEnvironment env, ILogger<DevFileEmailSender> logger)
         {
             _env = env;
             _logger = logger;
         }
 
+        /// „Улавя“ изходящ имейл, като го записва в App_Data/emails като текстов файл.
+        /// Предназначено е за локална/dev среда: създава директорията при нужда, генерира безопасно име на файл,
+        /// извлича първия линк (ако има) за удобство, записва съдържанието и логва пътя до файла.
         public async Task SendEmailAsync(string email, string subject, string htmlMessage)
         {
             var dir = Path.Combine(_env.ContentRootPath, "App_Data", "emails");
@@ -25,7 +29,6 @@ namespace FinancialCalculator.Services.Email
 
             var baseName = $"{DateTime.UtcNow:yyyyMMdd-HHmmssfff}_{safeEmail}";
 
-            // Write only TXT (no HTML files). Includes decoded link when present.
             var decodedUrl = TryExtractFirstHref(htmlMessage);
             var txtPath = Path.Combine(dir, $"{baseName}.email.txt");
 
@@ -44,7 +47,6 @@ namespace FinancialCalculator.Services.Email
 
         private static string? TryExtractFirstHref(string html)
         {
-            // Supports href='...' and href="..."
             var m = Regex.Match(
                 html,
                 "href\\s*=\\s*(?<q>['\\\"])(?<u>.*?)(\\k<q>)",

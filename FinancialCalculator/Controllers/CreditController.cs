@@ -6,6 +6,8 @@ using FinancialCalculator.Data;
 using FinancialCalculator.Data.Entities;
 using System.Security.Claims;
 using System.Text.Json;
+using FinancialCalculator.Helper.Utils.Credit;
+using FinancialCalculator.Helper.Validations.Credit;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCalculator.Controllers
@@ -13,12 +15,17 @@ namespace FinancialCalculator.Controllers
     public class CreditController : Controller
     {
         private readonly ApplicationDbContext _db;
-
+        
+        /// Получава DB връзка, за да зарежда/записва история и preset-и на потребителя.
         public CreditController(ApplicationDbContext db)
         {
             _db = db;
         }
 
+        /// Показва кредитния калкулатор, с възможност за предварително попълване от история или preset.
+        /// Когато е подаден идентификатор, действието проверява автентикация, зарежда запазения входен JSON,
+        /// десериализира го, изчиства изчислените полета и връща view-а.
+        /// Ако данните липсват или не принадлежат на потребителя, връща подходящ HTTP резултат.
         [HttpGet]
         public async Task<IActionResult> Index(Guid? fromHistoryId = null, Guid? fromPresetId = null)
         {
@@ -57,7 +64,6 @@ namespace FinancialCalculator.Controllers
                 PropertyNameCaseInsensitive = true
             }) ?? new LoanCalculatorViewModel();
 
-            // Ensure we only prefill inputs; results should be recalculated by the user.
             vm.HasResult = false;
             vm.MonthlyPayment = 0m;
             vm.TotalPaid = 0m;
@@ -66,6 +72,10 @@ namespace FinancialCalculator.Controllers
             return View(vm);
         }
 
+        /// Обработва изпращането на формата: валидира входа, изчислява резултата и записва в историята.
+        /// Първо проверява model binding, после прилага домейн-валидации, изпълнява изчисленията
+        /// и ако потребителят е автентикиран, записва snapshot (вход/резултат) в CalculationHistory.
+        /// Връща view с грешки при валидация или с изчислените резултати.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Index(LoanCalculatorViewModel vm)
