@@ -2,23 +2,19 @@ using Microsoft.AspNetCore.Mvc;
 using FinancialCalculator.Models.CreditCalculator;
 using FinancialCalculator.Services;
 using FinancialCalculator.Validation;
-using FinancialCalculator.Data;
-using FinancialCalculator.Data.Entities;
 using System.Security.Claims;
-using System.Text.Json;
 using FinancialCalculator.Helper.Utils.Credit;
-using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCalculator.Controllers
 {
     public class CreditController : Controller
     {
-        private readonly ApplicationDbContext _db;
+        private readonly CreditService _service;
         
-        /// Получава DB връзка, за да зарежда/записва история и preset-и на потребителя.
-        public CreditController(ApplicationDbContext db)
+        /// Изнася DB операциите (history/presets) в отделен сървиз.
+        public CreditController(CreditService service)
         {
-            _db = db;
+            _service = service;
         }
 
         /// Показва кредитния калкулатор, с възможност за предварително попълване от история или preset.
@@ -38,37 +34,14 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            string? inputJson = null;
+            LoanCalculatorViewModel? vm = null;
 
             if (fromHistoryId is not null)
-            {
-                inputJson = await _db.CalculationHistories
-                    .Where(x => x.UserId == userId && x.Id == fromHistoryId && x.Calculator == CalculatorKind.Credit)
-                    .Select(x => x.InputJson)
-                    .SingleOrDefaultAsync();
-            }
+                vm = await _service.LoadFromHistoryAsync(userId, fromHistoryId.Value);
             else if (fromPresetId is not null)
-            {
-                inputJson = await _db.CalculationPresets
-                    .Where(x => x.UserId == userId && x.Id == fromPresetId && x.Calculator == CalculatorKind.Credit)
-                    .Select(x => x.InputJson)
-                    .SingleOrDefaultAsync();
-            }
+                vm = await _service.LoadFromPresetAsync(userId, fromPresetId.Value);
 
-            if (string.IsNullOrWhiteSpace(inputJson))
-                return NotFound();
-
-            var vm = JsonSerializer.Deserialize<LoanCalculatorViewModel>(inputJson, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            }) ?? new LoanCalculatorViewModel();
-
-            vm.HasResult = false;
-            vm.MonthlyPayment = 0m;
-            vm.TotalPaid = 0m;
-            vm.TotalInterest = 0m;
-
-            return View(vm);
+            return vm is null ? NotFound() : View(vm);
         }
 
         /// Обработва изпращането на формата: валидира входа, изчислява резултата и записва в историята.
@@ -94,13 +67,6 @@ namespace FinancialCalculator.Controllers
             if (!ModelState.IsValid)
                 return View(vm);
 
-            var inputSnapshot = new
-            {
-                vm.Principal,
-                vm.AprPercent,
-                vm.TermMonths
-            };
-
             CreditUtils.Calculate(vm);
 
             if (User.Identity?.IsAuthenticated == true)
@@ -108,23 +74,7 @@ namespace FinancialCalculator.Controllers
                 var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
                 if (!string.IsNullOrWhiteSpace(userId))
                 {
-                    var entry = new CalculationHistory
-                    {
-                        UserId = userId,
-                        Calculator = CalculatorKind.Credit,
-                        Summary = $"Monthly payment: {vm.MonthlyPayment:N2}",
-                        InputJson = JsonSerializer.Serialize(inputSnapshot),
-                        ResultJson = JsonSerializer.Serialize(new
-                        {
-                            vm.MonthlyPayment,
-                            vm.TotalPaid,
-                            vm.TotalInterest
-                        }),
-                        CreatedUtc = DateTime.UtcNow
-                    };
-
-                    _db.CalculationHistories.Add(entry);
-                    await _db.SaveChangesAsync();
+                    await _service.SaveHistoryAsync(userId, vm);
                 }
             }
 
