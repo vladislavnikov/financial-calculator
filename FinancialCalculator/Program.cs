@@ -12,11 +12,14 @@ namespace FinancialCalculator
 {
     public class Program
     {
+        /// Входна точка на приложението.
+        /// Създава web host-а, регистрира услугите (EF Core, Identity, приложни услуги), конфигурира middleware,
+        /// мапва маршрутите и стартира HTTP сървъра чрез Run().
+ 
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseNpgsql(connectionString));
@@ -28,11 +31,10 @@ namespace FinancialCalculator
                     options.SignIn.RequireConfirmedEmail = true;
                 })
                 .AddEntityFrameworkStores<ApplicationDbContext>();
-
-            // Dev-friendly email sender: writes Identity emails to App_Data/emails as .html files.
-            // Users can open the file and click the confirmation link.
             builder.Services.AddTransient<IEmailSender, DevFileEmailSender>();
-            builder.Services.AddScoped<IRefinanceRepository>();
+            builder.Services.AddScoped<RefinanceService>();
+            builder.Services.AddScoped<IRefinanceRepository>(sp => sp.GetRequiredService<RefinanceService>());
+            builder.Services.AddScoped<IHistoryService, HistoryService>();
             builder.Services.AddControllersWithViews();
             builder.Services.AddRazorPages();
 
@@ -47,7 +49,6 @@ namespace FinancialCalculator
             };
             app.UseRequestLocalization(localizationOptions);
 
-            // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
             {
                 app.UseMigrationsEndPoint();
@@ -55,7 +56,6 @@ namespace FinancialCalculator
             else
             {
                 app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 

@@ -13,11 +13,15 @@ namespace FinancialCalculator.Controllers
     {
         private readonly ApplicationDbContext _db;
 
+        /// Създава нов PresetsController
         public PresetsController(ApplicationDbContext db)
         {
             _db = db;
         }
 
+        /// Показва списък с preset-ите на текущия потребител (най-скоро използваните са най-отгоре).
+        /// Зарежда до 200 preset-а за автентикирания потребител, проектира ги към view model-и и връща view-а.
+        /// Ако user id claim не може да бъде извлечен, достъпът е забранен.
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -41,6 +45,10 @@ namespace FinancialCalculator.Controllers
             return View(items);
         }
 
+        /// Пренасочва към правилния калкулатор с избрания preset и обновява времето на последна употреба.
+        /// Намира preset-а за текущия потребител, обновява UpdatedUtc (за да излизат най-отгоре често използваните),
+        /// и после пренасочва към съответния controller/action на калкулатора с route value fromPresetId.
+        /// Връща 404 ако preset-ът не съществува за този потребител.
         [HttpGet]
         public async Task<IActionResult> Use(Guid id)
         {
@@ -56,7 +64,6 @@ namespace FinancialCalculator.Controllers
             if (preset is null)
                 return NotFound();
 
-            // Touch UpdatedUtc so frequently used presets rise to the top.
             await _db.CalculationPresets
                 .Where(x => x.UserId == userId && x.Id == id)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.UpdatedUtc, DateTime.UtcNow));
@@ -70,6 +77,9 @@ namespace FinancialCalculator.Controllers
             };
         }
 
+        /// Изтрива preset, който принадлежи на текущия потребител.
+        /// Зарежда preset-а по (userId, id), изтрива го от базата, записва промените и пренасочва към списъка.
+        /// Връща 404 ако preset-ът не бъде намерен за този потребител.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(Guid id)
