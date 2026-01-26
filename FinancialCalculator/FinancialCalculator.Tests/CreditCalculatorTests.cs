@@ -1,3 +1,4 @@
+using FinancialCalculator.Helper.Utils.Credit;
 using FinancialCalculator.Models.CreditCalculator;
 using FinancialCalculator.Services;
 using FinancialCalculator.Validation;
@@ -7,6 +8,8 @@ namespace FinancialCalculator.Tests;
 
 public class CreditCalculatorTests
 {
+    /// Проверява, че заем с 0% лихва дава линейни плащания без лихва.
+    /// Извиква калкулатора с „кръгли“ стойности и проверява очакваната месечна вноска, общите суми и флаговете.
     [Fact]
     public void Calculate_ZeroApr_HappyPath_ComputesExpectedTotals()
     {
@@ -25,6 +28,8 @@ public class CreditCalculatorTests
         Assert.Equal(0m, vm.TotalInterest);
     }
 
+    /// Проверява, че невалидните входни данни се връщат като грешки от валидацията.
+    /// Подавa отрицателна главница и проверява, че списъкът с грешки съдържа грешка за полето Principal.
     [Fact]
     public void Validate_NegativePrincipal_BadPath_ReturnsError()
     {

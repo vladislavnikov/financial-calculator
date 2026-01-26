@@ -1,25 +1,30 @@
 using System.Security.Claims;
-using System.Text;
-using System.Text.Json;
-using FinancialCalculator.Data;
-using FinancialCalculator.Data.Entities;
+using FinancialCalculator.Services;
 using FinancialCalculator.Models.History;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCalculator.Controllers
 {
     [Authorize]
     public class HistoryController : Controller
     {
-        private readonly ApplicationDbContext _db;
+        private readonly IHistoryService _history;
 
-        public HistoryController(ApplicationDbContext db)
+        
+        /// Създава нов HistoryController.
+        /// Получава history service чрез DI; контролерът остава „тънък“ и делегира данните/заявките към услугата.
+        
+        public HistoryController(IHistoryService history)
         {
-            _db = db;
+            _history = history;
         }
 
+        
+        /// Показва списък с записи от историята на текущия потребител.
+        /// Извлича user id на автентикирания потребител, делегира заявката към IHistoryService
+        /// и връща view с най-новите записи.
+        
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -27,22 +32,13 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            var items = await _db.CalculationHistories
-                .Where(x => x.UserId == userId)
-                .OrderByDescending(x => x.CreatedUtc)
-                .Select(x => new HistoryListItemViewModel
-                {
-                    Id = x.Id,
-                    Calculator = x.Calculator.ToString(),
-                    Summary = x.Summary,
-                    CreatedUtc = x.CreatedUtc
-                })
-                .Take(200)
-                .ToListAsync();
+            var items = await _history.GetListAsync(userId, take: 200);
 
             return View(items);
         }
 
+        /// Показва детайли за единичен запис от историята, включително форматиран (pretty) JSON вход/изход.
+        /// Зарежда записа само ако принадлежи на текущия потребител. Връща 404 ако липсва.
         [HttpGet]
         public async Task<IActionResult> Details(Guid id)
         {
@@ -50,24 +46,15 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            var entity = await _db.CalculationHistories
-                .Where(x => x.UserId == userId && x.Id == id)
-                .SingleOrDefaultAsync();
-
-            if (entity is null)
+            var vm = await _history.GetDetailsAsync(userId, id);
+            if (vm is null)
                 return NotFound();
 
-            return View(new HistoryDetailsViewModel
-            {
-                Id = entity.Id,
-                Calculator = entity.Calculator.ToString(),
-                Summary = entity.Summary,
-                CreatedUtc = entity.CreatedUtc,
-                InputJsonPretty = TryPrettyJson(entity.InputJson),
-                ResultJsonPretty = TryPrettyJson(entity.ResultJson)
-            });
+            return View(vm);
         }
 
+        /// Пренасочва потребителя към подходящия калкулатор, използвайки избрания запис от историята като източник на входни данни.
+        /// Делегира търсенето и решението за маршрутизация към history service; връща 404 ако записът не съществува за потребителя.
         [HttpGet]
         public async Task<IActionResult> Use(Guid id)
         {
@@ -75,23 +62,20 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            var entity = await _db.CalculationHistories
-                .Where(x => x.UserId == userId && x.Id == id)
-                .Select(x => new { x.Id, x.Calculator })
-                .SingleOrDefaultAsync();
-
-            if (entity is null)
+            var target = await _history.GetUseTargetAsync(userId, id);
+            if (!target.Found)
                 return NotFound();
 
-            return entity.Calculator switch
-            {
-                CalculatorKind.Credit => RedirectToAction("Index", "Credit", new { fromHistoryId = entity.Id }),
-                CalculatorKind.Leasing => RedirectToAction("Index", "Leasing", new { fromHistoryId = entity.Id }),
-                CalculatorKind.Refinance => RedirectToAction("Index", "Refinance", new { fromHistoryId = entity.Id }),
-                _ => RedirectToAction(nameof(Index))
-            };
+            if (string.IsNullOrWhiteSpace(target.Action) || string.IsNullOrWhiteSpace(target.Controller))
+                return RedirectToAction(nameof(Index));
+
+            return RedirectToAction(target.Action, target.Controller, target.RouteValues);
         }
 
+        /// Създава нов preset от даден запис в историята за текущия потребител.
+        /// Валидира подаденото име, копира входния JSON от записа в историята в нов preset,
+        /// и при успех пренасочва към списъка с preset-и. При неуспешна валидация записва грешка в TempData
+        /// и пренасочва обратно към страницата с детайли на историята.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SavePreset(Guid id, string name)
@@ -100,40 +84,18 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            name = (name ?? string.Empty).Trim();
-            if (string.IsNullOrWhiteSpace(name))
+            var result = await _history.SavePresetAsync(userId, id, name);
+            return result.Status switch
             {
-                TempData["PresetError"] = "Моля въведете име за preset-а.";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            if (name.Length > 100)
-                name = name[..100];
-
-            var entity = await _db.CalculationHistories
-                .Where(x => x.UserId == userId && x.Id == id)
-                .Select(x => new { x.Calculator, x.InputJson })
-                .SingleOrDefaultAsync();
-
-            if (entity is null)
-                return NotFound();
-
-            var preset = new CalculationPreset
-            {
-                UserId = userId,
-                Calculator = entity.Calculator,
-                Name = name,
-                InputJson = entity.InputJson,
-                CreatedUtc = DateTime.UtcNow,
-                UpdatedUtc = DateTime.UtcNow
+                SavePresetStatus.InvalidName => HandleInvalidPresetName(id, result.ErrorMessage),
+                SavePresetStatus.NotFound => NotFound(),
+                _ => RedirectToAction("Index", "Presets")
             };
-
-            _db.CalculationPresets.Add(preset);
-            await _db.SaveChangesAsync();
-
-            return RedirectToAction("Index", "Presets");
         }
 
+        /// Сравнява няколко записа от историята (от един и същ калкулатор), като „сплесква“ JSON вход/изход до редове.
+        /// Налага минимум 2 и максимум 5 записа, проверява всички да са от един и същ вид калкулатор,
+        /// и връща view model с подравнени редове ключ/стойности за сравнение „един до друг“.
         [HttpGet]
         public async Task<IActionResult> Compare([FromQuery] Guid[] ids)
         {
@@ -141,86 +103,13 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            if (ids.Length < 2)
-            {
-                return View(new HistoryCompareViewModel
-                {
-                    Error = "Изберете поне 2 записа за сравнение."
-                });
-            }
-
-            if (ids.Length > 5)
-                ids = ids.Take(5).ToArray();
-
-            var entities = await _db.CalculationHistories
-                .Where(x => x.UserId == userId && ids.Contains(x.Id))
-                .OrderByDescending(x => x.CreatedUtc)
-                .Select(x => new
-                {
-                    x.Id,
-                    x.Calculator,
-                    x.Summary,
-                    x.CreatedUtc,
-                    x.InputJson,
-                    x.ResultJson
-                })
-                .ToListAsync();
-
-            if (entities.Count < 2)
-            {
-                return View(new HistoryCompareViewModel
-                {
-                    Error = "Не успях да намеря достатъчно записи за сравнение."
-                });
-            }
-
-            var kind = entities[0].Calculator;
-            if (entities.Any(x => x.Calculator != kind))
-            {
-                return View(new HistoryCompareViewModel
-                {
-                    Error = "Моля сравнявайте записи от един и същ калкулатор (напр. само Credit или само Leasing)."
-                });
-            }
-
-            var inputDicts = entities.Select(e => FlattenJson(e.InputJson)).ToList();
-            var resultDicts = entities.Select(e => FlattenJson(e.ResultJson)).ToList();
-
-            var inputKeys = inputDicts.SelectMany(d => d.Keys).Distinct().OrderBy(k => k).ToList();
-            var resultKeys = resultDicts.SelectMany(d => d.Keys).Distinct().OrderBy(k => k).ToList();
-
-            var vm = new HistoryCompareViewModel
-            {
-                Calculator = kind.ToString(),
-                Entries = entities.Select(e => new HistoryCompareEntryViewModel
-                {
-                    Id = e.Id,
-                    CreatedUtc = e.CreatedUtc,
-                    Summary = e.Summary
-                }).ToList()
-            };
-
-            foreach (var key in inputKeys)
-            {
-                vm.InputRows.Add(new HistoryCompareRowViewModel
-                {
-                    Key = key,
-                    Values = inputDicts.Select(d => d.TryGetValue(key, out var v) ? v : null).ToList()
-                });
-            }
-
-            foreach (var key in resultKeys)
-            {
-                vm.ResultRows.Add(new HistoryCompareRowViewModel
-                {
-                    Key = key,
-                    Values = resultDicts.Select(d => d.TryGetValue(key, out var v) ? v : null).ToList()
-                });
-            }
-
+            var vm = await _history.CompareAsync(userId, ids);
             return View(vm);
         }
 
+        /// Експортира историята на потребителя (или избрани записи) като CSV файл в UTF-8
+        /// Ако са подадени ids, експортира само тези записи; иначе експортира до 200 от най-новите.
+        /// Връща file response за сваляне с име на файл, съдържащо timestamp.
         [HttpGet]
         public async Task<IActionResult> ExportCsv([FromQuery] Guid[]? ids)
         {
@@ -228,51 +117,13 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            var query = _db.CalculationHistories
-                .Where(x => x.UserId == userId)
-                .OrderByDescending(x => x.CreatedUtc)
-                .AsQueryable();
-
-            if (ids is { Length: > 0 })
-            {
-                query = query.Where(x => ids.Contains(x.Id));
-            }
-            else
-            {
-                query = query.Take(200);
-            }
-
-            var rows = await query
-                .Select(x => new
-                {
-                    x.Id,
-                    x.CreatedUtc,
-                    Calculator = x.Calculator.ToString(),
-                    x.Summary,
-                    x.InputJson,
-                    x.ResultJson
-                })
-                .ToListAsync();
-
-            var sb = new StringBuilder();
-            sb.AppendLine("Id,CreatedUtc,Calculator,Summary,InputJson,ResultJson");
-
-            foreach (var r in rows)
-            {
-                sb.Append(Csv(r.Id.ToString())).Append(',');
-                sb.Append(Csv(r.CreatedUtc.ToString("O"))).Append(',');
-                sb.Append(Csv(r.Calculator)).Append(',');
-                sb.Append(Csv(r.Summary ?? string.Empty)).Append(',');
-                sb.Append(Csv(r.InputJson)).Append(',');
-                sb.Append(Csv(r.ResultJson));
-                sb.AppendLine();
-            }
-
-            var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetBytes(sb.ToString());
-            var fileName = $"history-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv";
-            return File(bytes, "text/csv; charset=utf-8", fileName);
+            var export = await _history.ExportCsvAsync(userId, ids);
+            return File(export.Bytes, export.ContentType, export.FileName);
         }
 
+        /// Изтрива запис от историята, който принадлежи на текущия потребител.
+        /// Делегира към history service, за да се гарантира собствеността, да се изтрие редът и да се запишат промените.
+        /// При успех пренасочва обратно към списъка с историята.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(Guid id)
@@ -281,93 +132,22 @@ namespace FinancialCalculator.Controllers
             if (string.IsNullOrWhiteSpace(userId))
                 return Forbid();
 
-            var entity = await _db.CalculationHistories
-                .Where(x => x.UserId == userId && x.Id == id)
-                .SingleOrDefaultAsync();
-
-            if (entity is null)
+            var deleted = await _history.DeleteAsync(userId, id);
+            if (!deleted)
                 return NotFound();
-
-            _db.CalculationHistories.Remove(entity);
-            await _db.SaveChangesAsync();
 
             return RedirectToAction(nameof(Index));
         }
 
-        private static string TryPrettyJson(string json)
+        /// Записва съобщение за валидация на името на preset-а в TempData и пренасочва обратно към детайлния изглед.
+        /// Това запазва POST/Redirect/GET потока, като същевременно показва грешка за валидация на потребителя.
+        private IActionResult HandleInvalidPresetName(Guid id, string? errorMessage)
         {
-            try
-            {
-                using var doc = JsonDocument.Parse(json);
-                return JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true });
-            }
-            catch
-            {
-                return json;
-            }
-        }
+            TempData["PresetError"] = string.IsNullOrWhiteSpace(errorMessage)
+                ? "Моля въведете име за preset-а."
+                : errorMessage;
 
-        private static Dictionary<string, string?> FlattenJson(string json)
-        {
-            var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-
-            try
-            {
-                using var doc = JsonDocument.Parse(json);
-                FlattenElement(dict, doc.RootElement, prefix: string.Empty);
-            }
-            catch
-            {
-                // ignore
-            }
-
-            return dict;
-        }
-
-        private static void FlattenElement(Dictionary<string, string?> dict, JsonElement el, string prefix)
-        {
-            switch (el.ValueKind)
-            {
-                case JsonValueKind.Object:
-                    foreach (var prop in el.EnumerateObject())
-                    {
-                        var nextPrefix = string.IsNullOrEmpty(prefix) ? prop.Name : $"{prefix}.{prop.Name}";
-                        FlattenElement(dict, prop.Value, nextPrefix);
-                    }
-                    break;
-
-                case JsonValueKind.Array:
-                    int i = 0;
-                    foreach (var item in el.EnumerateArray())
-                    {
-                        var nextPrefix = $"{prefix}[{i}]";
-                        FlattenElement(dict, item, nextPrefix);
-                        i++;
-                    }
-                    break;
-
-                case JsonValueKind.String:
-                    dict[prefix] = el.GetString();
-                    break;
-
-                case JsonValueKind.Number:
-                case JsonValueKind.True:
-                case JsonValueKind.False:
-                case JsonValueKind.Null:
-                case JsonValueKind.Undefined:
-                default:
-                    dict[prefix] = el.ToString();
-                    break;
-            }
-        }
-
-        private static string Csv(string s)
-        {
-            s ??= string.Empty;
-            var needsQuotes = s.Contains(',') || s.Contains('"') || s.Contains('\n') || s.Contains('\r');
-            if (s.Contains('"'))
-                s = s.Replace("\"", "\"\"");
-            return needsQuotes ? $"\"{s}\"" : s;
+            return RedirectToAction(nameof(Details), new { id });
         }
     }
 }
