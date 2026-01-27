@@ -1,12 +1,13 @@
 using System.Text.Json;
 using FinancialCalculator.Data;
 using FinancialCalculator.Data.Entities;
+using FinancialCalculator.Data.Repositories;
 using FinancialCalculator.Models.CreditCalculator;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinancialCalculator.Services.Repository.Credit
 {
-    public sealed class CreditService
+    public sealed class CreditService : ICreditRepository
     {
         private readonly ApplicationDbContext _db;
 
@@ -15,47 +16,69 @@ namespace FinancialCalculator.Services.Repository.Credit
             _db = db;
         }
 
-        public async Task<LoanCalculatorViewModel?> LoadFromHistoryAsync(string userId, Guid historyId)
+        public async Task<string?> GetInputFromHistoryAsync(
+            string userId,
+            Guid historyId)
         {
-            var json = await _db.CalculationHistories
+            return await _db.CalculationHistories
                 .Where(x =>
                     x.UserId == userId &&
                     x.Id == historyId &&
                     x.Calculator == CalculatorKind.Credit)
                 .Select(x => x.InputJson)
                 .SingleOrDefaultAsync();
-
-            return DeserializeViewModel(json);
         }
 
-        public async Task<LoanCalculatorViewModel?> LoadFromPresetAsync(string userId, Guid presetId)
+        public async Task<string?> GetInputFromPresetAsync(
+            string userId,
+            Guid presetId)
         {
-            var json = await _db.CalculationPresets
+            return await _db.CalculationPresets
                 .Where(x =>
                     x.UserId == userId &&
                     x.Id == presetId &&
                     x.Calculator == CalculatorKind.Credit)
                 .Select(x => x.InputJson)
                 .SingleOrDefaultAsync();
+        }
 
+        public async Task SaveHistoryAsync(CalculationHistory history)
+        {
+            _db.CalculationHistories.Add(history);
+            await _db.SaveChangesAsync();
+        }
+
+        public async Task<LoanCalculatorViewModel?> LoadFromHistoryAsync(
+            string userId,
+            Guid historyId)
+        {
+            var json = await GetInputFromHistoryAsync(userId, historyId);
             return DeserializeViewModel(json);
         }
 
-        public async Task SaveHistoryAsync(string userId, LoanCalculatorViewModel vm)
+        public async Task<LoanCalculatorViewModel?> LoadFromPresetAsync(
+            string userId,
+            Guid presetId)
         {
-            var inputSnapshot = new
-            {
-                vm.Principal,
-                vm.AprPercent,
-                vm.TermMonths
-            };
+            var json = await GetInputFromPresetAsync(userId, presetId);
+            return DeserializeViewModel(json);
+        }
 
+        public async Task SaveHistoryAsync(
+            string userId,
+            LoanCalculatorViewModel vm)
+        {
             var entry = new CalculationHistory
             {
                 UserId = userId,
                 Calculator = CalculatorKind.Credit,
                 Summary = $"Monthly payment: {vm.MonthlyPayment:N2}",
-                InputJson = JsonSerializer.Serialize(inputSnapshot),
+                InputJson = JsonSerializer.Serialize(new
+                {
+                    vm.Principal,
+                    vm.AprPercent,
+                    vm.TermMonths
+                }),
                 ResultJson = JsonSerializer.Serialize(new
                 {
                     vm.MonthlyPayment,
@@ -65,8 +88,7 @@ namespace FinancialCalculator.Services.Repository.Credit
                 CreatedUtc = DateTime.UtcNow
             };
 
-            _db.CalculationHistories.Add(entry);
-            await _db.SaveChangesAsync();
+            await SaveHistoryAsync(entry);
         }
 
         private static LoanCalculatorViewModel? DeserializeViewModel(string? json)

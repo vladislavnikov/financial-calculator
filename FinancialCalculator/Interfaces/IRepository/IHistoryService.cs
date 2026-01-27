@@ -2,7 +2,7 @@ using FinancialCalculator.Models.History;
 
 namespace FinancialCalculator.Interfaces.IRepository
 {
-    /// Представлява изхода от създаване на preset от съществуващ запис в историята.
+    /// Represents the output of creating a preset from an existing history record.
     public enum SavePresetStatus
     {
         Success = 0,
@@ -10,54 +10,54 @@ namespace FinancialCalculator.Interfaces.IRepository
         NotFound = 2
     }
 
-    /// Обвива резултата от заявка „запази preset“, включително опционално съобщение за грешка към потребителя.
+    /// Wraps the result of a "save preset" request, including an optional error message to the user.
     public sealed record SavePresetResult(
         SavePresetStatus Status,
         string? ErrorMessage = null);
 
-    /// Описва накъде трябва да навигира UI, когато потребителят избере да „използва“ запис от историята.
+    /// Describes where the UI should navigate when the user chooses to "use" a history record.
     public sealed record HistoryUseTargetResult(
         bool Found,
         string? Action = null,
         string? Controller = null,
         object? RouteValues = null);
 
-    /// Представлява payload за CSV експорт, готов за връщане като файл за сваляне.
+    /// Represents a payload for CSV export, ready to be returned as a download file.
     public sealed record HistoryCsvExport(
         byte[] Bytes,
         string ContentType,
         string FileName);
 
-    /// Обединява операции по историята на изчисленията.
-    /// Контролерите трябва да делегират заявки/трансформации, свързани с историята, към този интерфейс, за да останат HTTP endpoint им „тънки“.
+    /// Combines operations for the calculation history.
+    /// Controllers should delegate history-related queries/transformations to this interface to keep their HTTP endpoints "thin".
     public interface IHistoryService
     {
-        /// Взема най-новите записи от историята за даден потребител.
-        /// Изпълнява заявка, ограничена по потребител, и проектира редовете към list view model-и, подходящи за визуализация.
+        /// Gets the newest history records for a given user.
+        /// Executes a user-scoped query and projects rows to list view models suitable for display.
         Task<List<HistoryListItemViewModel>> GetListAsync(string userId, int take = 200);
 
-        /// Зарежда единичен запис от историята за показване, включително pretty-printed JSON низове.
-        /// Връща nul, ако записът не съществува или не принадлежи на потребителя.
+        /// Loads a single history record for display, including pretty-printed JSON strings.
+        /// Returns nul if the record does not exist or does not belong to the user.
         Task<HistoryDetailsViewModel?> GetDetailsAsync(string userId, Guid id);
 
-        /// Определя маршрута към калкулатора при повторна употреба на запис от историята като входни данни.
-        /// Намира записа и мапва вида калкулатор към controller/action и route values.
+        /// Determines the route to the calculator when reusing a history record as input data.
+        /// Finds the record and maps the calculator type to controller/action and route values.
         Task<HistoryUseTargetResult> GetUseTargetAsync(string userId, Guid id);
 
-        /// Създава нов preset за потребителя на база входния JSON, записан в историята.
-        /// Валидира името, гарантира собствеността и при успех записва нов ред за preset.
+        /// Creates a new preset for the user based on the input JSON stored in history.
+        /// Validates the name, guarantees ownership, and on success stores a new preset row.
         Task<SavePresetResult> SavePresetAsync(string userId, Guid historyId, string name);
 
-        /// Изгражда view model за сравнение на няколко записа от историята от един и същ калкулатор.
-        /// Зарежда до фиксиран брой записи, проверява да са сравними.
+        /// Builds a view model for comparing multiple history records from the same calculator.
+        /// Loads up to a fixed number of records and checks that they are comparable.
         Task<HistoryCompareViewModel> CompareAsync(string userId, Guid[] ids);
 
-        /// Генерира CSV експорт за историята на потребителя (или за избран набор от history ids).
-        /// Връща bytes на файла, content type и име на файл с timestamp, готови за връщане от контролер.
+        /// Generates a CSV export for the user's history (or for a selected set of history ids).
+        /// Returns file bytes, content type, and a timestamped file name, ready to be returned by a controller.
         Task<HistoryCsvExport> ExportCsvAsync(string userId, Guid[]? ids);
 
-        /// Изтрива запис от историята, който принадлежи на потребителя.
-        /// Връща true, когато редът е изтрит; false, когато записът не е намерен за потребителя.
+        /// Deletes a history record that belongs to the user.
+        /// Returns true when the row is deleted; false when the record is not found for the user.
         Task<bool> DeleteAsync(string userId, Guid id);
     }
 }

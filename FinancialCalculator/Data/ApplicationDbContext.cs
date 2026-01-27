@@ -7,7 +7,7 @@ namespace FinancialCalculator.Data
 {
     public class ApplicationDbContext : IdentityDbContext
     {
-        /// Създава нов екземпляр на EF Core контекста за базата данни.
+        /// Creates a new instance of the EF Core database context.
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
         {
@@ -16,9 +16,9 @@ namespace FinancialCalculator.Data
         public DbSet<CalculationHistory> CalculationHistories => Set<CalculationHistory>();
         public DbSet<CalculationPreset> CalculationPresets => Set<CalculationPreset>();
 
-        /// Конфигурира мапингите на ентититата и индексите/връзките в базата.
-        /// Първо извиква базовата конфигурация на Identity, после добавя индекси и външни ключове за history/preset ентититата,
-        /// за да осигури бързи потребителски заявки и коректно каскадно изтриване.
+        /// Configures entity mappings and database indexes/relationships.
+        /// First calls the base Identity configuration, then adds indexes and foreign keys for the history/preset entities,
+        /// to ensure fast user queries and correct cascade deletes.
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);

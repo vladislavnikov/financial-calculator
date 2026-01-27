@@ -8,8 +8,8 @@ namespace FinancialCalculator.Tests;
 
 public class CreditCalculatorTests
 {
-    /// Проверява, че заем с 0% лихва дава линейни плащания без лихва.
-    /// Извиква калкулатора с „кръгли“ стойности и проверява очакваната месечна вноска, общите суми и флаговете.
+    /// Verifies that a loan with 0% interest produces linear payments without interest.
+    /// Calls the calculator with "round" values and checks the expected monthly payment, totals, and flags.
     [Fact]
     public void Calculate_ZeroApr_HappyPath_ComputesExpectedTotals()
     {
@@ -28,8 +28,8 @@ public class CreditCalculatorTests
         Assert.Equal(0m, vm.TotalInterest);
     }
 
-    /// Проверява, че невалидните входни данни се връщат като грешки от валидацията.
-    /// Подавa отрицателна главница и проверява, че списъкът с грешки съдържа грешка за полето Principal.
+    /// Verifies that invalid input data is returned as validation errors.
+    /// Supplies a negative principal and checks that the list of errors contains an error for the Principal field.
     [Fact]
     public void Validate_NegativePrincipal_BadPath_ReturnsError()
     {
