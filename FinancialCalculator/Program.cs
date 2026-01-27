@@ -36,6 +36,8 @@ namespace FinancialCalculator
                 .AddEntityFrameworkStores<ApplicationDbContext>();
             builder.Services.AddTransient<IEmailSender, DevFileEmailSender>();
             builder.Services.AddScoped<CreditService>();
+            builder.Services.AddScoped<LeasingService>();
+            builder.Services.AddScoped<ILeasingRepository>(sp => sp.GetRequiredService<LeasingService>());
             builder.Services.AddScoped<RefinanceService>();
             builder.Services.AddScoped<IRefinanceRepository>(sp => sp.GetRequiredService<RefinanceService>());
             builder.Services.AddScoped<IHistoryService, HistoryService>();

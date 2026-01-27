@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using FinancialCalculator.Models.LeasingCalculator;
 using System.Security.Claims;
+using FinancialCalculator.Helper.Utils.Leasing;
 using FinancialCalculator.Services;
 
 namespace FinancialCalculator.Controllers
@@ -30,6 +31,36 @@ namespace FinancialCalculator.Controllers
                 : await _service.LoadFromPresetAsync(userId, fromPresetId!.Value);
 
             return vm is null ? NotFound() : View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Index(LeasingCalculatorViewModel vm)
+        {
+            if (!ModelState.IsValid)
+                return View(vm);
+
+            try
+            {
+                vm.Error = null;
+                vm.Result = LeasingUtils.Calculate(vm);
+            }
+            catch (ArgumentException ex)
+            {
+                vm.Result = null;
+                vm.Error = ex.Message;
+                ModelState.AddModelError(string.Empty, ex.Message);
+                return View(vm);
+            }
+
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!string.IsNullOrWhiteSpace(userId))
+                    await _service.SaveHistoryAsync(userId, vm);
+            }
+
+            return View(vm);
         }
     }
 }
