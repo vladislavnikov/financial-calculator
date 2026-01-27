@@ -3,7 +3,7 @@
 namespace FinancialCalculator.Data.Repositories
 {
     /// <summary>
-    /// Defines database operations related to refinance calculations.
+    /// Дефинира задължителните операции към базата данни свързани с калкулатора за рефинансиране
     /// </summary>
     public interface IRefinanceRepository
     {

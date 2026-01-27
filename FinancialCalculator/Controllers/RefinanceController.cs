@@ -7,19 +7,21 @@ using System.Security.Claims;
 namespace FinancialCalculator.Controllers
 {
     /// <summary>
-    /// Handles HTTP requests related to the refinance calculator.
-    /// Responsible for input validation, invoking business logic,
-    /// and returning the appropriate views.
+    /// Контролер, който обработва HTTP заявките,
+    /// свързани с калкулатора за рефинансиране.
+    /// Отговаря за валидацията на входните данни,
+    /// извикването на бизнес логиката и връщането на подходящите изгледи.
     /// </summary>
     public class RefinanceController : Controller
     {
         private readonly RefinanceService _service;
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="RefinanceController"/> class.
+        /// Създава нова инстанция на <see cref="RefinanceController"/>.
         /// </summary>
         /// <param name="service">
-        /// Service responsible for refinancing business logic and data persistence.
+        /// Сервизен слой, отговорен за бизнес логиката
+        /// при рефинансиране и съхранението на данни.
         /// </param>
         public RefinanceController(RefinanceService service)
         {
@@ -27,63 +29,68 @@ namespace FinancialCalculator.Controllers
         }
 
         /// <summary>
-        /// Displays the refinance calculator page.
-        /// Optionally loads previously saved input data from user history or presets.
+        /// Показва страницата с калкулатора за рефинансиране.
+        /// По желание зарежда предварително запазени данни
+        /// от историята на потребителя или от предварително зададен шаблон.
         /// </summary>
         /// <param name="fromHistoryId">
-        /// Identifier of a saved calculation from the user's history.
+        /// Идентификатор на запазено изчисление от историята на потребителя.
         /// </param>
         /// <param name="fromPresetId">
-        /// Identifier of a saved preset configuration.
+        /// Идентификатор на предварително запазена конфигурация (preset).
         /// </param>
         /// <returns>
-        /// View containing the refinance calculator form populated with data if available.
+        /// Изглед с формата за рефинансиране,
+        /// попълнена с наличните данни при нужда.
         /// </returns>
         [HttpGet]
         public async Task<IActionResult> Index(
             Guid? fromHistoryId = null,
             Guid? fromPresetId = null)
         {
-            // If no history or preset is requested, return an empty view model
+            // Ако не е избрана история или preset, връщаме празен модел
             if (fromHistoryId is null && fromPresetId is null)
                 return View(new RefinancingViewModel());
 
-            // Ensure the user is authenticated before accessing saved data
+            // Проверка дали потребителят е автентикиран,
+            // преди да се достъпят запазени данни
             if (!User.Identity!.IsAuthenticated)
                 return Challenge();
 
-            // Retrieve the authenticated user's identifier
+            // Вземане на уникалния идентификатор на потребителя
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-            // Load input data either from history or from preset
+            // Зареждане на данни от история или от preset
             var vm = fromHistoryId is not null
                 ? await _service.LoadFromHistoryAsync(userId, fromHistoryId.Value)
                 : await _service.LoadFromPresetAsync(userId, fromPresetId!.Value);
 
-            // Return 404 if the requested data does not exist
+            // Връщане на 404, ако заявените данни не съществуват
             return vm is null ? NotFound() : View(vm);
         }
 
         /// <summary>
-        /// Processes the refinance calculator form submission.
-        /// Performs validation, executes calculations, and optionally
-        /// saves the result to the user's calculation history.
+        /// Обработва изпращането на формата за рефинансиране.
+        /// Извършва валидация, пресмята резултатите
+        /// и по желание ги запазва в историята на потребителя.
         /// </summary>
         /// <param name="vm">
-        /// View model containing refinance input data provided by the user.
+        /// ViewModel с входните данни за рефинансиране,
+        /// въведени от потребителя.
         /// </param>
         /// <returns>
-        /// View containing calculated results or validation errors.
+        /// Изглед с резултатите от изчисленията
+        /// или с грешки при валидация.
         /// </returns>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Index(RefinancingViewModel vm)
         {
-            // Validate model binding and data annotations
+            // Проверка за валидност на модела (Data Annotations)
             if (!ModelState.IsValid)
                 return View(vm);
 
-            // Perform additional business-level validation
+            // Допълнителна бизнес валидация
             var errors = RefinanceValidations.Validate(vm);
             foreach (var (field, message) in errors)
             {
@@ -93,14 +100,15 @@ namespace FinancialCalculator.Controllers
                     ModelState.AddModelError(field, message);
             }
 
-            // Return view if any validation errors were found
+            // Ако има валидационни грешки, връщаме формата
             if (!ModelState.IsValid)
                 return View(vm);
 
-            // Perform refinancing calculations
+            // Извършване на изчисленията за рефинансиране
             RefinanceUtils.Calculate(vm);
 
-            // Save calculation to history if the user is authenticated
+            // Запазване на резултата в историята,
+            // ако потребителят е автентикиран
             if (User.Identity!.IsAuthenticated)
             {
                 var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;

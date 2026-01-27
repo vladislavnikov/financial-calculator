@@ -8,19 +8,19 @@ using Microsoft.EntityFrameworkCore;
 namespace FinancialCalculator.Services
 {
     /// <summary>
-    /// Provides refinancing business logic and database access.
-    /// This class combines service-layer responsibilities with repository-like
-    /// data access for refinance calculations.
+    /// Сервизен клас, който предоставя бизнес логика
+    /// и достъп до базата данни за калкулатора за рефинансиране.
+    /// Комбинира отговорности на service слой и repository слой.
     /// </summary>
     public class RefinanceService : IRefinanceRepository
     {
         private readonly ApplicationDbContext _db;
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="RefinanceService"/> class.
+        /// Създава нова инстанция на <see cref="RefinanceService"/>.
         /// </summary>
         /// <param name="db">
-        /// Application database context used for accessing calculation data.
+        /// Контекст на приложението за достъп до базата данни.
         /// </param>
         public RefinanceService(ApplicationDbContext db)
         {
@@ -28,12 +28,14 @@ namespace FinancialCalculator.Services
         }
 
         /// <summary>
-        /// Retrieves serialized refinance input data from the user's calculation history.
+        /// Извлича сериализирани входни данни за рефинансиране
+        /// от историята с изчисления на даден потребител.
         /// </summary>
-        /// <param name="userId">Authenticated user identifier.</param>
-        /// <param name="historyId">Identifier of the saved calculation history entry.</param>
+        /// <param name="userId">Идентификатор на автентикирания потребител.</param>
+        /// <param name="historyId">Идентификатор на запис от историята.</param>
         /// <returns>
-        /// JSON string containing refinance input data, or <c>null</c> if not found.
+        /// JSON низ с входните данни за рефинансиране
+        /// или <c>null</c>, ако записът не съществува.
         /// </returns>
         public async Task<string?> GetInputFromHistoryAsync(
             string userId,
@@ -49,12 +51,14 @@ namespace FinancialCalculator.Services
         }
 
         /// <summary>
-        /// Retrieves serialized refinance input data from the user's saved presets.
+        /// Извлича сериализирани входни данни за рефинансиране
+        /// от запазените шаблони (presets) на потребителя.
         /// </summary>
-        /// <param name="userId">Authenticated user identifier.</param>
-        /// <param name="presetId">Identifier of the saved preset.</param>
+        /// <param name="userId">Идентификатор на автентикирания потребител.</param>
+        /// <param name="presetId">Идентификатор на запазения шаблон.</param>
         /// <returns>
-        /// JSON string containing refinance input data, or <c>null</c> if not found.
+        /// JSON низ с входните данни за рефинансиране
+        /// или <c>null</c>, ако шаблонът не съществува.
         /// </returns>
         public async Task<string?> GetInputFromPresetAsync(
             string userId,
@@ -70,10 +74,12 @@ namespace FinancialCalculator.Services
         }
 
         /// <summary>
-        /// Persists a refinance calculation history record to the database.
+        /// Записва нов запис в историята на изчисленията
+        /// за калкулатора за рефинансиране.
         /// </summary>
         /// <param name="history">
-        /// Calculation history entity to be stored.
+        /// Обект от тип <see cref="CalculationHistory"/>,
+        /// който ще бъде съхранен в базата данни.
         /// </param>
         public async Task SaveHistoryAsync(
             CalculationHistory history)
@@ -83,14 +89,14 @@ namespace FinancialCalculator.Services
         }
 
         /// <summary>
-        /// Loads refinance input data from the user's calculation history
-        /// and deserializes it into a view model.
+        /// Зарежда входни данни за рефинансиране от историята на потребителя
+        /// и ги десериализира във ViewModel.
         /// </summary>
-        /// <param name="userId">Authenticated user identifier.</param>
-        /// <param name="historyId">Identifier of the calculation history entry.</param>
+        /// <param name="userId">Идентификатор на автентикирания потребител.</param>
+        /// <param name="historyId">Идентификатор на записа в историята.</param>
         /// <returns>
-        /// <see cref="RefinancingViewModel"/> populated with input data,
-        /// or <c>null</c> if no data is found.
+        /// <see cref="RefinancingViewModel"/> с попълнени входни данни
+        /// или <c>null</c>, ако записът не е намерен.
         /// </returns>
         public async Task<RefinancingViewModel?> LoadFromHistoryAsync(
             string userId,
@@ -101,14 +107,14 @@ namespace FinancialCalculator.Services
         }
 
         /// <summary>
-        /// Loads refinance input data from the user's saved preset
-        /// and deserializes it into a view model.
+        /// Зарежда входни данни за рефинансиране от запазен шаблон (preset)
+        /// и ги десериализира във ViewModel.
         /// </summary>
-        /// <param name="userId">Authenticated user identifier.</param>
-        /// <param name="presetId">Identifier of the preset.</param>
+        /// <param name="userId">Идентификатор на автентикирания потребител.</param>
+        /// <param name="presetId">Идентификатор на шаблона.</param>
         /// <returns>
-        /// <see cref="RefinancingViewModel"/> populated with input data,
-        /// or <c>null</c> if no data is found.
+        /// <see cref="RefinancingViewModel"/> с попълнени входни данни
+        /// или <c>null</c>, ако шаблонът не е намерен.
         /// </returns>
         public async Task<RefinancingViewModel?> LoadFromPresetAsync(
             string userId,
@@ -119,12 +125,13 @@ namespace FinancialCalculator.Services
         }
 
         /// <summary>
-        /// Creates and stores a refinance calculation history entry
-        /// based on the provided view model.
+        /// Създава и записва нов запис в историята на изчисленията
+        /// въз основа на подадения ViewModel.
         /// </summary>
-        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="userId">Идентификатор на автентикирания потребител.</param>
         /// <param name="vm">
-        /// View model containing refinance input and calculated results.
+        /// ViewModel, съдържащ входните данни
+        /// и резултатите от изчисленията.
         /// </param>
         public async Task SaveHistoryAsync(
             string userId,
@@ -134,7 +141,7 @@ namespace FinancialCalculator.Services
             {
                 UserId = userId,
                 Calculator = CalculatorKind.Refinance,
-                Summary = $"Savings: {vm.Savings:N2}",
+                Summary = $"Спестявания: {vm.Savings:N2}",
                 InputJson = JsonSerializer.Serialize(new
                 {
                     vm.CurrentPrincipal,
@@ -163,17 +170,18 @@ namespace FinancialCalculator.Services
                 CreatedUtc = DateTime.UtcNow
             };
 
-            // Reuse the repository-level save method
+            // Използване на общия метод за запис в базата данни
             await SaveHistoryAsync(entry);
         }
 
         /// <summary>
-        /// Deserializes refinance input JSON into a view model instance.
-        /// Resets calculated fields to ensure a clean state.
+        /// Десериализира JSON с входни данни за рефинансиране
+        /// във ViewModel и нулира изчислените полета.
         /// </summary>
-        /// <param name="json">Serialized refinance input data.</param>
+        /// <param name="json">Сериализирани входни данни.</param>
         /// <returns>
-        /// Initialized <see cref="RefinancingViewModel"/> or <c>null</c> if input is invalid.
+        /// Инициализиран <see cref="RefinancingViewModel"/>
+        /// или <c>null</c>, ако данните са невалидни.
         /// </returns>
         private static RefinancingViewModel? DeserializeViewModel(string? json)
         {
@@ -190,7 +198,7 @@ namespace FinancialCalculator.Services
             if (vm == null)
                 return null;
 
-            // Ensure calculation results are not pre-filled
+            // Гарантира, че резултатите не са предварително изчислени
             vm.HasResult = false;
             return vm;
         }

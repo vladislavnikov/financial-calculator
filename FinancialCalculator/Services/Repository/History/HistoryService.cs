@@ -2,10 +2,11 @@ using System.Text;
 using System.Text.Json;
 using FinancialCalculator.Data;
 using FinancialCalculator.Data.Entities;
+using FinancialCalculator.Interfaces.IRepository;
 using FinancialCalculator.Models.History;
 using Microsoft.EntityFrameworkCore;
 
-namespace FinancialCalculator.Services
+namespace FinancialCalculator.Services.Repository.History
 {
     public class HistoryService : IHistoryService
     {
