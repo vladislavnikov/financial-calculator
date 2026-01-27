@@ -1,8 +1,8 @@
 using System.Security.Claims;
-using FinancialCalculator.Services;
 using FinancialCalculator.Models.History;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using FinancialCalculator.Interfaces.IRepository;
 
 namespace FinancialCalculator.Controllers
 {

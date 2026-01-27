@@ -1,8 +1,11 @@
 using System.Globalization;
 using FinancialCalculator.Data;
 using FinancialCalculator.Data.Repositories;
+using FinancialCalculator.Interfaces.IRepository;
 using FinancialCalculator.Services;
 using FinancialCalculator.Services.Email;
+using FinancialCalculator.Services.Repository.Credit;
+using FinancialCalculator.Services.Repository.History;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Localization;

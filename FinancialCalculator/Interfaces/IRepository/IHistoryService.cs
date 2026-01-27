@@ -1,6 +1,6 @@
 using FinancialCalculator.Models.History;
 
-namespace FinancialCalculator.Services
+namespace FinancialCalculator.Interfaces.IRepository
 {
     /// Представлява изхода от създаване на preset от съществуващ запис в историята.
     public enum SavePresetStatus

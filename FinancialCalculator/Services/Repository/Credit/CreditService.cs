@@ -4,7 +4,7 @@ using FinancialCalculator.Data.Entities;
 using FinancialCalculator.Models.CreditCalculator;
 using Microsoft.EntityFrameworkCore;
 
-namespace FinancialCalculator.Services
+namespace FinancialCalculator.Services.Repository.Credit
 {
     public sealed class CreditService
     {
