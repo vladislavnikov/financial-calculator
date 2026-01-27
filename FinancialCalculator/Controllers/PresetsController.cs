@@ -13,15 +13,15 @@ namespace FinancialCalculator.Controllers
     {
         private readonly ApplicationDbContext _db;
 
-        /// Създава нов PresetsController
+        /// Creates a new PresetsController
         public PresetsController(ApplicationDbContext db)
         {
             _db = db;
         }
 
-        /// Показва списък с preset-ите на текущия потребител (най-скоро използваните са най-отгоре).
-        /// Зарежда до 200 preset-а за автентикирания потребител, проектира ги към view model-и и връща view-а.
-        /// Ако user id claim не може да бъде извлечен, достъпът е забранен.
+        /// Shows a list of the current user's presets (the most recently used are at the top).
+        /// Loads up to 200 presets for the authenticated user, projects them to view models, and returns the view.
+        /// If the user id claim cannot be extracted, access is forbidden.
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -45,10 +45,10 @@ namespace FinancialCalculator.Controllers
             return View(items);
         }
 
-        /// Пренасочва към правилния калкулатор с избрания preset и обновява времето на последна употреба.
-        /// Намира preset-а за текущия потребител, обновява UpdatedUtc (за да излизат най-отгоре често използваните),
-        /// и после пренасочва към съответния controller/action на калкулатора с route value fromPresetId.
-        /// Връща 404 ако preset-ът не съществува за този потребител.
+        /// Redirects to the correct calculator with the selected preset and updates the last-used time.
+        /// Finds the preset for the current user, updates UpdatedUtc (so frequently used ones appear at the top),
+        /// and then redirects to the calculator's controller/action with route value fromPresetId.
+        /// Returns 404 if the preset does not exist for this user.
         [HttpGet]
         public async Task<IActionResult> Use(Guid id)
         {
@@ -77,9 +77,9 @@ namespace FinancialCalculator.Controllers
             };
         }
 
-        /// Изтрива preset, който принадлежи на текущия потребител.
-        /// Зарежда preset-а по (userId, id), изтрива го от базата, записва промените и пренасочва към списъка.
-        /// Връща 404 ако preset-ът не бъде намерен за този потребител.
+        /// Deletes a preset that belongs to the current user.
+        /// Loads the preset by (userId, id), deletes it from the database, saves the changes, and redirects to the list.
+        /// Returns 404 if the preset is not found for this user.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(Guid id)

@@ -12,8 +12,8 @@ namespace FinancialCalculator.Controllers
         private readonly IHistoryService _history;
 
         
-        /// Създава нов HistoryController.
-        /// Получава history service чрез DI; контролерът остава „тънък“ и делегира данните/заявките към услугата.
+        /// Creates a new HistoryController.
+        /// Receives the history service via DI; the controller remains "thin" and delegates data/queries to the service.
         
         public HistoryController(IHistoryService history)
         {
@@ -21,9 +21,9 @@ namespace FinancialCalculator.Controllers
         }
 
         
-        /// Показва списък с записи от историята на текущия потребител.
-        /// Извлича user id на автентикирания потребител, делегира заявката към IHistoryService
-        /// и връща view с най-новите записи.
+        /// Shows a list of history records for the current user.
+        /// Extracts the authenticated user's user id, delegates the query to IHistoryService,
+        /// and returns a view with the newest records.
         
         [HttpGet]
         public async Task<IActionResult> Index()
@@ -37,8 +37,8 @@ namespace FinancialCalculator.Controllers
             return View(items);
         }
 
-        /// Показва детайли за единичен запис от историята, включително форматиран (pretty) JSON вход/изход.
-        /// Зарежда записа само ако принадлежи на текущия потребител. Връща 404 ако липсва.
+        /// Shows details for a single history record, including formatted (pretty) JSON input/output.
+        /// Loads the record only if it belongs to the current user. Returns 404 if missing.
         [HttpGet]
         public async Task<IActionResult> Details(Guid id)
         {
@@ -53,8 +53,8 @@ namespace FinancialCalculator.Controllers
             return View(vm);
         }
 
-        /// Пренасочва потребителя към подходящия калкулатор, използвайки избрания запис от историята като източник на входни данни.
-        /// Делегира търсенето и решението за маршрутизация към history service; връща 404 ако записът не съществува за потребителя.
+        /// Redirects the user to the appropriate calculator, using the selected history record as the source of input data.
+        /// Delegates the lookup and routing decision to the history service; returns 404 if the record does not exist for the user.
         [HttpGet]
         public async Task<IActionResult> Use(Guid id)
         {
@@ -72,10 +72,10 @@ namespace FinancialCalculator.Controllers
             return RedirectToAction(target.Action, target.Controller, target.RouteValues);
         }
 
-        /// Създава нов preset от даден запис в историята за текущия потребител.
-        /// Валидира подаденото име, копира входния JSON от записа в историята в нов preset,
-        /// и при успех пренасочва към списъка с preset-и. При неуспешна валидация записва грешка в TempData
-        /// и пренасочва обратно към страницата с детайли на историята.
+        /// Creates a new preset from a given history record for the current user.
+        /// Validates the provided name, copies the input JSON from the history record into a new preset,
+        /// and on success redirects to the presets list. On failed validation writes an error to TempData
+        /// and redirects back to the history details page.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SavePreset(Guid id, string name)
@@ -93,9 +93,9 @@ namespace FinancialCalculator.Controllers
             };
         }
 
-        /// Сравнява няколко записа от историята (от един и същ калкулатор), като „сплесква“ JSON вход/изход до редове.
-        /// Налага минимум 2 и максимум 5 записа, проверява всички да са от един и същ вид калкулатор,
-        /// и връща view model с подравнени редове ключ/стойности за сравнение „един до друг“.
+        /// Compares multiple history records (from the same calculator) by "flattening" JSON input/output into rows.
+        /// Enforces a minimum of 2 and a maximum of 5 records, checks that all are of the same calculator type,
+        /// and returns a view model with aligned key/value rows for "side by side" comparison.
         [HttpGet]
         public async Task<IActionResult> Compare([FromQuery] Guid[] ids)
         {
@@ -107,9 +107,9 @@ namespace FinancialCalculator.Controllers
             return View(vm);
         }
 
-        /// Експортира историята на потребителя (или избрани записи) като CSV файл в UTF-8
-        /// Ако са подадени ids, експортира само тези записи; иначе експортира до 200 от най-новите.
-        /// Връща file response за сваляне с име на файл, съдържащо timestamp.
+        /// Exports the user's history (or selected records) as a CSV file in UTF-8
+        /// If ids are provided, exports only those records; otherwise exports up to 200 of the newest.
+        /// Returns a file response for download with a file name containing a timestamp.
         [HttpGet]
         public async Task<IActionResult> ExportCsv([FromQuery] Guid[]? ids)
         {
@@ -121,9 +121,9 @@ namespace FinancialCalculator.Controllers
             return File(export.Bytes, export.ContentType, export.FileName);
         }
 
-        /// Изтрива запис от историята, който принадлежи на текущия потребител.
-        /// Делегира към history service, за да се гарантира собствеността, да се изтрие редът и да се запишат промените.
-        /// При успех пренасочва обратно към списъка с историята.
+        /// Deletes a history record that belongs to the current user.
+        /// Delegates to the history service to ensure ownership, delete the row, and save the changes.
+        /// On success redirects back to the history list.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(Guid id)
@@ -139,8 +139,8 @@ namespace FinancialCalculator.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        /// Записва съобщение за валидация на името на preset-а в TempData и пренасочва обратно към детайлния изглед.
-        /// Това запазва POST/Redirect/GET потока, като същевременно показва грешка за валидация на потребителя.
+        /// Stores a validation message for the preset name in TempData and redirects back to the details view.
+        /// This preserves the POST/Redirect/GET flow while still showing a validation error to the user.
         private IActionResult HandleInvalidPresetName(Guid id, string? errorMessage)
         {
             TempData["PresetError"] = string.IsNullOrWhiteSpace(errorMessage)

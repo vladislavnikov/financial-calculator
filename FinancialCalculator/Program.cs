@@ -3,6 +3,7 @@ using FinancialCalculator.Data;
 using FinancialCalculator.Data.Repositories;
 using FinancialCalculator.Services;
 using FinancialCalculator.Services.Email;
+using FinancialCalculator.Services.Repository.Credit;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Localization;
@@ -12,9 +13,9 @@ namespace FinancialCalculator
 {
     public class Program
     {
-        /// Входна точка на приложението.
-        /// Създава web host-а, регистрира услугите (EF Core, Identity, приложни услуги), конфигурира middleware,
-        /// мапва маршрутите и стартира HTTP сървъра чрез Run().
+        /// Application entry point.
+        /// Creates the web host, registers services (EF Core, Identity, application services), configures middleware,
+        /// maps routes, and starts the HTTP server via Run().
  
         public static void Main(string[] args)
         {
@@ -33,6 +34,7 @@ namespace FinancialCalculator
                 .AddEntityFrameworkStores<ApplicationDbContext>();
             builder.Services.AddTransient<IEmailSender, DevFileEmailSender>();
             builder.Services.AddScoped<CreditService>();
+            builder.Services.AddScoped<ICreditRepository>(sp => sp.GetRequiredService<CreditService>());
             builder.Services.AddScoped<RefinanceService>();
             builder.Services.AddScoped<IRefinanceRepository>(sp => sp.GetRequiredService<RefinanceService>());
             builder.Services.AddScoped<IHistoryService, HistoryService>();

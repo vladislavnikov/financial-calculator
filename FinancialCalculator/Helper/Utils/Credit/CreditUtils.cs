@@ -4,9 +4,9 @@ namespace FinancialCalculator.Helper.Utils.Credit
 {
     public static class CreditUtils
     {
-        /// Изчислява месечна вноска и общи суми по кредита и попълва подадения view model.
-        /// Използва анюитетна формула (или просто деление при 0% лихва), закръгля до 2 знака,
-        /// записва изчислените полета и отбелязва, че има резултат.
+        /// Calculates a monthly installment and total amounts for the loan and populates the provided view model.
+        /// Uses an annuity formula (or simple division at 0% interest), rounds to 2 decimals,
+        /// writes the calculated fields and marks that a result is available.
         public static LoanCalculatorViewModel Calculate(LoanCalculatorViewModel vm)
         {
             decimal monthly = AnnuityPayment(vm.Principal, vm.AprPercent, vm.TermMonths);
@@ -20,9 +20,9 @@ namespace FinancialCalculator.Helper.Utils.Credit
             return vm;
         }
 
-        /// Изчислява месечната анюитетна вноска за кредит.
-        /// Преобразува годишната лихва до месечна и прилага стандартната анюитетна формула.
-        /// Връща 0, когато months не е положително число.
+        /// Calculates the monthly annuity installment for a loan.
+        /// Converts the annual interest rate to a monthly one and applies the standard annuity formula.
+        /// Returns 0 when months is not a positive number.
         private static decimal AnnuityPayment(decimal principal, decimal aprPercent, int months)
         {
             if (months <= 0) return 0m;
@@ -36,7 +36,7 @@ namespace FinancialCalculator.Helper.Utils.Credit
             return (decimal)(P * r / denom);
         }
 
-        /// Закръгля до 2 знака с AwayFromZero (финансово закръгляне).
+        /// Rounds to 2 decimals with AwayFromZero (financial rounding).
         private static decimal Round2(decimal x)
             => Math.Round(x, 2, MidpointRounding.AwayFromZero);
     }

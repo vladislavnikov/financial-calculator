@@ -8,16 +8,16 @@ namespace FinancialCalculator.Services.Email
         private readonly IWebHostEnvironment _env;
         private readonly ILogger<DevFileEmailSender> _logger;
 
-        /// Създава нов development email sender, който записва имейлите на диска.
+        /// Creates a new development email sender that writes emails to disk.
         public DevFileEmailSender(IWebHostEnvironment env, ILogger<DevFileEmailSender> logger)
         {
             _env = env;
             _logger = logger;
         }
 
-        /// „Улавя“ изходящ имейл, като го записва в App_Data/emails като текстов файл.
-        /// Предназначено е за локална/dev среда: създава директорията при нужда, генерира безопасно име на файл,
-        /// извлича първия линк (ако има) за удобство, записва съдържанието и логва пътя до файла.
+        /// "Captures" an outgoing email by writing it to App_Data/emails as a text file.
+        /// Intended for a local/dev environment: creates the directory if needed, generates a safe file name,
+        /// extracts the first link (if any) for convenience, writes the content, and logs the file path.
         public async Task SendEmailAsync(string email, string subject, string htmlMessage)
         {
             var dir = Path.Combine(_env.ContentRootPath, "App_Data", "emails");

@@ -16,8 +16,8 @@ namespace FinancialCalculator.Services
             _db = db;
         }
 
-        /// Взема най-новите записи от историята на изчисленията на потребителя.
-        /// Изпълнява заявка, ограничена по потребител, подредена по най-новите първо, проектира към list items и връща най-много take реда.
+        /// Gets the newest records from the user's calculation history.
+        /// Executes a user-scoped query, ordered with newest first, projects to list items, and returns at most take rows.
         public async Task<List<HistoryListItemViewModel>> GetListAsync(string userId, int take = 200)
         {
             if (take <= 0)
@@ -37,9 +37,9 @@ namespace FinancialCalculator.Services
                 .ToListAsync();
         }
 
-        /// Зарежда единичен запис от историята и форматира JSON за показване.
-        /// Търси по (userId, id), за да гарантира собственост; връща null, ако не е намерен.
-        /// Форматира (pretty-print) JSON payload-ите, когато е възможно; иначе връща оригиналния JSON.
+        /// Loads a single history record and formats JSON for display.
+        /// Looks up by (userId, id) to guarantee ownership; returns null if not found.
+        /// Formats (pretty-print) the JSON payloads when possible; otherwise returns the original JSON.
         public async Task<HistoryDetailsViewModel?> GetDetailsAsync(string userId, Guid id)
         {
             var entity = await _db.CalculationHistories
@@ -60,9 +60,9 @@ namespace FinancialCalculator.Services
             };
         }
 
-        /// Мапва запис от историята към маршрут на калкулатор, за да може UI да „преизползва“ входните данни.
-        /// Зарежда само вида калкулатор и id-то на записа и връща mapping към controller/action плюс route values.
-        /// Връща Found=false, когато записът не принадлежи на потребителя.
+        /// Maps a history record to a calculator route so the UI can "reuse" the input data.
+        /// Loads only the calculator kind and the record id and returns a mapping to controller/action plus route values.
+        /// Returns Found=false when the record does not belong to the user.
         public async Task<HistoryUseTargetResult> GetUseTargetAsync(string userId, Guid id)
         {
             var entity = await _db.CalculationHistories
@@ -97,9 +97,9 @@ namespace FinancialCalculator.Services
             };
         }
 
-        /// Създава preset от съществуващ запис в историята.
-        /// Валидира името на preset-а, зарежда входния JSON от историята и записва нов ред CalculationPreset.
-        /// Връща структуриран статус, за да може контролерът да реши дали да покаже грешка за валидация или 404.
+        /// Creates a preset from an existing history record.
+        /// Validates the preset name, loads the input JSON from history, and stores a new CalculationPreset row.
+        /// Returns a structured status so the controller can decide whether to show a validation error or 404.
         public async Task<SavePresetResult> SavePresetAsync(string userId, Guid historyId, string name)
         {
             name = (name ?? string.Empty).Trim();
@@ -137,9 +137,9 @@ namespace FinancialCalculator.Services
             return new SavePresetResult(Status: SavePresetStatus.Success);
         }
 
-        /// Изгражда view model за сравнение „един до друг“ на няколко записа от историята.
-        /// Налага минимален/максимален брой избрани записи, зарежда записите за потребителя, проверява вида калкулатор да съвпада,
-        /// „сплесква“ JSON обектите (вход и резултат) в речници и после подравнява всички различни ключове в редове.
+        /// Builds a view model for "side by side" comparison of multiple history records.
+        /// Enforces a minimum/maximum number of selected records, loads the user's records, checks the calculator kind matches,
+        /// "flattens" the JSON objects (input and result) into dictionaries and then aligns all distinct keys into rows.
         public async Task<HistoryCompareViewModel> CompareAsync(string userId, Guid[] ids)
         {
             ids ??= Array.Empty<Guid>();
@@ -224,7 +224,7 @@ namespace FinancialCalculator.Services
             return vm;
         }
 
-        /// Експортира записи от историята в CSV.
+        /// Exports history records to CSV.
         public async Task<HistoryCsvExport> ExportCsvAsync(string userId, Guid[]? ids)
         {
             var query = _db.CalculationHistories
@@ -275,8 +275,8 @@ namespace FinancialCalculator.Services
                 FileName: fileName);
         }
 
-        /// Изтрива единичен запис от историята, който принадлежи на потребителя.
-        /// Зарежда реда по (userId, id), за да гарантира собственост, изтрива го, записва промените и връща дали изтриването е настъпило.
+        /// Deletes a single history record that belongs to the user.
+        /// Loads the row by (userId, id) to guarantee ownership, deletes it, saves changes, and returns whether the deletion occurred.
         public async Task<bool> DeleteAsync(string userId, Guid id)
         {
             var entity = await _db.CalculationHistories
@@ -291,8 +291,8 @@ namespace FinancialCalculator.Services
             return true;
         }
 
-        /// Опитва да форматира (pretty-print) JSON за целите на визуализация.
-        /// Парсва JSON и го сериализира отново с отстъпи; ако парсването се провали, връща оригиналния низ непроменен.
+        /// Attempts to format (pretty-print) JSON for display purposes.
+        /// Parses JSON and serializes it again with indentation; if parsing fails, returns the original string unchanged.
         private static string TryPrettyJson(string json)
         {
             try
